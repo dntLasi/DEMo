@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>G'M Market — Демо витрина</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-row">
+      <h1 class="logo">G'M <span>Market</span></h1>
+
+      <div class="search-wrap">
+        <input id="search" type="search" placeholder="Поиск товаров (например: coca, колбаса, молоко)" aria-label="Поиск товаров">
+      </div>
+    </div>
+
+    <nav class="catalog">
+      <div class="container chips" id="categories">
+        <button class="chip active" data-filter="">Все</button>
+        <button class="chip" data-filter="gazirovka">Газировка</button>
+        <button class="chip" data-filter="kolbasa">Колбаса</button>
+        <button class="chip" data-filter="molochka">Молочные</button>
+        <button class="chip" data-filter="voda">Вода</button>
+        <button class="chip" data-filter="soki">Соки</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container main-grid">
+    <!-- Сетка товаров -->
+    <section id="products" class="products-grid" aria-live="polite"></section>
+
+    <!-- Панель подробной карточки -->
+    <aside id="detail" class="product-detail hidden" aria-hidden="true">
+      <button id="closeDetail" class="close">×</button>
+      <div class="detail-thumb" id="detailThumb"></div>
+      <h2 id="detailName"></h2>
+      <p id="detailDesc" class="muted"></p>
+      <p><strong>Категория:</strong> <span id="detailCategory"></span></p>
+      <p><strong>Цена:</strong> <span id="detailPrice"></span></p>
+      <p><strong>Цена за кг (если есть):</strong> <span id="detailPerKg">—</span></p>
+      <div class="detail-actions">
+        <button id="detailBuy" class="btn buy">Купить</button>
+        <button id="detailClose" class="btn">Закрыть</button>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>© <strong>G'M Market</strong> — Витрина товаров (демо). Покупка отключена.</p>
+    </div>
+  </footer>
+
+<script>
+  // Пример товаров
+  const products = [
+    { id: 1, name: 'Coca-Cola 330ml', tag: 'gazirovka', desc: 'Классическая Coca-Cola. Банка 330 мл. Освежающий вкус.', price: '120 ₽', perkg: '—' },
+    { id: 2, name: 'Pepsi 330ml', tag: 'gazirovka', desc: 'Освежающая Pepsi в банке 330 мл.', price: '110 ₽', perkg: '—' },
+    { id: 3, name: 'Докторская колбаса 500g', tag: 'kolbasa', desc: 'Классическая докторская, в вакууме, 500 г.', price: '450 ₽', perkg: '900 ₽/кг' },
+    { id: 4, name: 'Молоко 2.5% 1L', tag: 'molochka', desc: 'Свежее пастеризованное молоко, 1 литр.', price: '95 ₽', perkg: '—' },
+    { id: 5, name: 'BonAqua Вода 500ml', tag: 'voda', desc: 'Питьевая вода без газа, 500 мл.', price: '60 ₽', perkg: '—' },
+    { id: 6, name: 'Rich Сок апельсин 1L', tag: 'soki', desc: 'Натуральный апельсиновый сок, 1 литр.', price: '250 ₽', perkg: '—' }
+  ];
+
+  const productsEl = document.getElementById('products');
+  const searchInput = document.getElementById('search');
+  const chips = document.querySelectorAll('.chip');
+
+  // Рендер карточки товара (сеточная)
+  function renderList(list) {
+    productsEl.innerHTML = '';
+    if (list.length === 0) {
+      productsEl.innerHTML = '<p class="no-results">Товары не найдены.</p>';
+      return;
+    }
+    list.forEach(p => {
+      const card = document.createElement('article');
+      card.className = 'product-card';
+      card.setAttribute('data-id', p.id);
+
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      // упрощённая заглушка — первые буквы
+      thumb.textContent = p.name.split(' ')[0];
+
+      const info = document.createElement('div');
+      info.className = 'card-info';
+
+      const title = document.createElement('h3');
+      title.className = 'product-name';
+      title.textContent = p.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'product-desc';
+      desc.textContent = p.desc;
+
+      const meta = document.createElement('div');
+      meta.className = 'product-meta';
+      const price = document.createElement('span');
+      price.className = 'price';
+      price.textContent = p.price;
+      const btn = document.createElement('button');
+      btn.className = 'btn small';
+      btn.textContent = 'Подробнее';
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDetail(p.id);
+      });
+
+      meta.appendChild(price);
+      meta.appendChild(btn);
+
+      info.appendChild(title);
+      info.appendChild(desc);
+      info.appendChild(meta);
+
+      card.appendChild(thumb);
+      card.appendChild(info);
+
+      // клик по карточке тоже открывает деталь
+      card.addEventListener('click', () => openDetail(p.id));
+
+      productsEl.appendChild(card);
+    });
+  }
+
+  function normalize(str) {
+    return String(str || '').toLowerCase();
+  }
+
+  function filterProducts(query, tag) {
+    const q = normalize(query || '');
+    return products.filter(p => {
+      const matchesQuery = q === '' || normalize(p.name).includes(q) || normalize(p.desc).includes(q);
+      const matchesTag = !tag || tag === '' || p.tag === tag;
+      return matchesQuery && matchesTag;
+    });
+  }
+
+  // Поиск
+  searchInput.addEventListener('input', (e) => {
+    const q = e.target.value;
+    const activeChip = document.querySelector('.chip.active');
+    const tag = activeChip ? activeChip.dataset.filter : '';
+    renderList(filterProducts(q, tag));
+  });
+
+  // Фильтры
+  chips.forEach(ch => {
+    ch.addEventListener('click', () => {
+      chips.forEach(c => c.classList.remove('active'));
+      ch.classList.add('active');
+      const tag = ch.dataset.filter;
+      const q = searchInput.value;
+      renderList(filterProducts(q, tag));
+    });
+  });
+
+  // Детальная панель
+  const detail = document.getElementById('detail');
+  const detailThumb = document.getElementById('detailThumb');
+  const detailName = document.getElementById('detailName');
+  const detailDesc = document.getElementById('detailDesc');
+  const detailCategory = document.getElementById('detailCategory');
+  const detailPrice = document.getElementById('detailPrice');
+  const detailPerKg = document.getElementById('detailPerKg');
+  const detailBuy = document.getElementById('detailBuy');
+  const closeDetail = document.getElementById('closeDetail');
+  const detailClose = document.getElementById('detailClose');
+
+  function openDetail(id) {
+    const p = products.find(x => x.id === id);
+    if (!p) return;
+    detailThumb.textContent = p.name.split(' ')[0];
+    detailName.textContent = p.name;
+    detailDesc.textContent = p.desc;
+    detailCategory.textContent = p.tag || '—';
+    detailPrice.textContent = p.price || '—';
+    detailPerKg.textContent = p.perkg || '—';
+    detail.classList.remove('hidden');
+    detail.setAttribute('aria-hidden', 'false');
+
+    detailBuy.onclick = () => alert(p.name + ' — Покупка отключена (витрина).');
+  }
+
+  function closeDetailPanel() {
+    detail.classList.add('hidden');
+    detail.setAttribute('aria-hidden', 'true');
+  }
+
+  closeDetail.addEventListener('click', closeDetailPanel);
+  detailClose.addEventListener('click', closeDetailPanel);
+
+  // Инициалный рендер
+  renderList(products);
+
+  // Для удобства: открыть карточку Coca-Cola по умолчанию
+  // Найдём id Coca-Cola (если есть) и откроем
+  const coca = products.find(p => /coca/i.test(p.name));
+  if (coca) {
+    setTimeout(() => openDetail(coca.id), 300); // небольшая задержка, чтобы DOM отрисовался
+  }
+</script>
+</body>
+</html>
